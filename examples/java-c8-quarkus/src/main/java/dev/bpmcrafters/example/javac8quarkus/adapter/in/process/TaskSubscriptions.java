@@ -1,9 +1,9 @@
 package dev.bpmcrafters.example.javac8quarkus.adapter.in.process;
 
+import dev.bpmcrafters.processengineapi.quarkus.lifecycle.ProcessApplicationStoppingEvent;
+import dev.bpmcrafters.processengineapi.quarkus.lifecycle.TaskSubscriptionRegistrationEvent;
 import dev.bpmcrafters.processengineapi.task.*;
 import dev.bpmcrafters.processengineapi.task.support.UserTaskSupport;
-import io.quarkus.runtime.ShutdownEvent;
-import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import java.util.ArrayList;
@@ -13,25 +13,25 @@ import java.util.Map;
 
 @ApplicationScoped
 public class TaskSubscriptions {
-  private final TaskSubscriptionApi subscriptions;
   private final ServiceTaskCompletionApi completion;
   private final UserTaskSupport users = new UserTaskSupport();
-  private final List<TaskSubscription> services = new ArrayList<>();
+  private final List<TaskSubscription> registered = new ArrayList<>();
+  private TaskSubscriptionApi subscriptions;
 
-  public TaskSubscriptions(final TaskSubscriptionApi subscriptions, final ServiceTaskCompletionApi completion) {
-    this.subscriptions = subscriptions;
+  public TaskSubscriptions(final ServiceTaskCompletionApi completion) {
     this.completion = completion;
   }
 
-  // Default observer priority 2500 precedes adapter startup (3000), and follows shutdown (2000).
-  public void start(@Observes final StartupEvent event) {
+  public void start(@Observes final TaskSubscriptionRegistrationEvent event) {
+    subscriptions = event.getContext().getTaskSubscriptionApi();
     register("execute-action-external");
     register("send-message-external");
-    users.subscribe(subscriptions, Map.of(), null, null);
+    registered.add(subscriptions.subscribeForTask(new SubscribeForTaskCmd(Map.of(), TaskType.USER,
+        null, null, users::onTaskDelivery, users::onTaskRemoval)).join());
   }
 
   private void register(final String topic) {
-    services.add(subscriptions.subscribeForTask(new SubscribeForTaskCmd(Map.of(), TaskType.EXTERNAL,
+    registered.add(subscriptions.subscribeForTask(new SubscribeForTaskCmd(Map.of(), TaskType.EXTERNAL,
         topic, null, (task, payload) -> handle(topic, task, payload),
         (TaskInformation task) -> {})).join());
   }
@@ -40,14 +40,30 @@ public class TaskSubscriptions {
     return users;
   }
 
-  public void stop(@Observes final ShutdownEvent event) {
-    try {
-      for (final var service : services) {
-        subscriptions.unsubscribe(new UnsubscribeFromTaskCmd(service)).join();
+  public void stop(@Observes final ProcessApplicationStoppingEvent event) {
+    if (subscriptions == null) {
+      return;
+    }
+    final var api = subscriptions;
+    subscriptions = null;
+    Throwable failure = null;
+    for (final var subscription : registered) {
+      try {
+        api.unsubscribe(new UnsubscribeFromTaskCmd(subscription)).join();
+      } catch (final RuntimeException | Error unsubscribeFailure) {
+        if (failure == null) {
+          failure = unsubscribeFailure;
+        } else if (failure != unsubscribeFailure) {
+          failure.addSuppressed(unsubscribeFailure);
+        }
       }
-    } finally {
-      services.clear();
-      users.unsubscribe(subscriptions);
+    }
+    registered.clear();
+    if (failure instanceof RuntimeException exception) {
+      throw exception;
+    }
+    if (failure instanceof Error error) {
+      throw error;
     }
   }
 

@@ -6,11 +6,17 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import dev.bpmcrafters.processengineapi.Empty;
+import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationLifecycleContext;
+import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationPhase;
+import dev.bpmcrafters.processengineapi.lifecycle.TaskSubscriptionRegistrationContext;
+import dev.bpmcrafters.processengineapi.quarkus.lifecycle.ProcessApplicationStoppingEvent;
+import dev.bpmcrafters.processengineapi.quarkus.lifecycle.TaskSubscriptionRegistrationEvent;
 import dev.bpmcrafters.processengineapi.task.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -18,13 +24,37 @@ import org.mockito.ArgumentCaptor;
 class TaskSubscriptionsTest {
   private final TaskSubscriptionApi api = mock(TaskSubscriptionApi.class);
   private final ServiceTaskCompletionApi completion = mock(ServiceTaskCompletionApi.class);
-  private final TaskSubscriptions subscriptions = new TaskSubscriptions(api, completion);
+  private final TaskSubscriptions subscriptions = new TaskSubscriptions(completion);
+  private final ProcessApplicationStoppingEvent stopping =
+      new ProcessApplicationStoppingEvent(new ProcessApplicationLifecycleContext(ProcessApplicationPhase.STOPPING));
 
   @BeforeEach
   void completionsSucceed() {
     when(completion.completeTask(any())).thenReturn(CompletableFuture.completedFuture(Empty.INSTANCE));
     when(completion.completeTaskByError(any())).thenReturn(CompletableFuture.completedFuture(Empty.INSTANCE));
     when(completion.failTask(any())).thenReturn(CompletableFuture.completedFuture(Empty.INSTANCE));
+  }
+
+  @Test
+  void failedUnsubscribeStillAttemptsEveryHandleAndKeepsTheFirstFailure() {
+    final List<TaskSubscription> handles = List.of(
+        new TaskSubscription() {}, new TaskSubscription() {}, new TaskSubscription() {});
+    when(api.subscribeForTask(any())).thenReturn(
+        CompletableFuture.completedFuture(handles.get(0)),
+        CompletableFuture.completedFuture(handles.get(1)),
+        CompletableFuture.completedFuture(handles.get(2)));
+    final var first = new CompletionException(new IllegalStateException("first service unsubscribe"));
+    final var last = new CompletionException(new IllegalStateException("user unsubscribe"));
+    when(api.unsubscribe(any())).thenReturn(
+        CompletableFuture.failedFuture(first),
+        CompletableFuture.completedFuture(Empty.INSTANCE),
+        CompletableFuture.failedFuture(last));
+    subscriptions.start(new TaskSubscriptionRegistrationEvent(new TaskSubscriptionRegistrationContext(api)));
+
+    assertThatThrownBy(() -> subscriptions.stop(stopping)).isSameAs(first).hasSuppressedException(last);
+    final var removed = ArgumentCaptor.forClass(UnsubscribeFromTaskCmd.class);
+    verify(api, times(3)).unsubscribe(removed.capture());
+    assertThat(removed.getAllValues()).extracting(UnsubscribeFromTaskCmd::getSubscription).containsExactlyElementsOf(handles);
   }
 
   @Test
@@ -36,7 +66,7 @@ class TaskSubscriptionsTest {
       return CompletableFuture.completedFuture(handle);
     });
     when(api.unsubscribe(any())).thenReturn(CompletableFuture.completedFuture(Empty.INSTANCE));
-    subscriptions.start(null);
+    subscriptions.start(new TaskSubscriptionRegistrationEvent(new TaskSubscriptionRegistrationContext(api)));
     final var commands = ArgumentCaptor.forClass(SubscribeForTaskCmd.class);
     verify(api, times(3)).subscribeForTask(commands.capture());
     final var registered = commands.getAllValues();
@@ -50,7 +80,7 @@ class TaskSubscriptionsTest {
     });
     assertWorkerRouting(registered);
     assertUserCache(registered.get(2));
-    subscriptions.stop(null);
+    subscriptions.stop(stopping);
     final var removed = ArgumentCaptor.forClass(UnsubscribeFromTaskCmd.class);
     verify(api, times(3)).unsubscribe(removed.capture());
     assertThat(removed.getAllValues()).extracting(UnsubscribeFromTaskCmd::getSubscription).containsExactlyElementsOf(handles);
@@ -140,7 +170,7 @@ class TaskSubscriptionsTest {
 
   @Test
   void stoppingBeforeStartupDoesNotUnsubscribeUnknownHandles() {
-    subscriptions.stop(null);
+    subscriptions.stop(stopping);
     verifyNoInteractions(api);
   }
 }

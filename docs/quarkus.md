@@ -171,33 +171,40 @@ Registration remains opt-in and never silently falls back to polling.
 
 ## Register subscriptions before delivery starts
 
-Register subscriptions in an ordinary CDI `StartupEvent` observer. Its default priority of `2500` runs before the
-adapter's startup observer at priority `3000`. If you assign a custom observer priority, use a value less than `3000`.
-Do not rely on `@PostConstruct` on an otherwise unused lazy bean or register only after application startup.
+Observe `TaskSubscriptionRegistrationEvent` and use the `TaskSubscriptionApi` from its registration context.
+Register synchronously and wait for the API call to finish. Observe `ProcessApplicationStoppingEvent` to
+unsubscribe after the adapter has attempted to stop built-in delivery. Neither observer needs a `@Priority`.
 
-This example handles external tasks with topic `send-notification` and completes them with an output variable:
+This example registers an external task handler for `send-notification`, completes tasks with an output variable,
+and releases its subscription on shutdown:
 
 ```java
 package org.acme;
 
 import dev.bpmcrafters.processengineapi.CommonRestrictions;
+import dev.bpmcrafters.processengineapi.quarkus.lifecycle.ProcessApplicationStoppingEvent;
+import dev.bpmcrafters.processengineapi.quarkus.lifecycle.TaskSubscriptionRegistrationEvent;
 import dev.bpmcrafters.processengineapi.task.CompleteTaskCmd;
 import dev.bpmcrafters.processengineapi.task.ServiceTaskCompletionApi;
 import dev.bpmcrafters.processengineapi.task.SubscribeForTaskCmd;
 import dev.bpmcrafters.processengineapi.task.TaskInformation;
+import dev.bpmcrafters.processengineapi.task.TaskSubscription;
 import dev.bpmcrafters.processengineapi.task.TaskSubscriptionApi;
 import dev.bpmcrafters.processengineapi.task.TaskType;
-import io.quarkus.runtime.StartupEvent;
+import dev.bpmcrafters.processengineapi.task.UnsubscribeFromTaskCmd;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import java.util.Map;
 
 @ApplicationScoped
 public class NotificationSubscriptions {
-  void register(@Observes StartupEvent event,
-                TaskSubscriptionApi subscriptions,
-                ServiceTaskCompletionApi completion) {
-    subscriptions.subscribeForTask(new SubscribeForTaskCmd(
+  private TaskSubscriptionApi subscriptions;
+  private TaskSubscription subscription;
+
+  void register(@Observes final TaskSubscriptionRegistrationEvent event,
+                final ServiceTaskCompletionApi completion) {
+    subscriptions = event.getContext().getTaskSubscriptionApi();
+    subscription = subscriptions.subscribeForTask(new SubscribeForTaskCmd(
         CommonRestrictions.builder().build(),
         TaskType.EXTERNAL,
         "send-notification",
@@ -206,7 +213,43 @@ public class NotificationSubscriptions {
             task.getTaskId(), () -> Map.of("notificationSent", true))).join(),
         (TaskInformation task) -> {})).join();
   }
+
+  void stop(@Observes final ProcessApplicationStoppingEvent event) {
+    if (subscription != null) {
+      subscriptions.unsubscribe(new UnsubscribeFromTaskCmd(subscription)).join();
+    }
+  }
 }
+```
+
+Quarkus starts the Process Engine API 1.8 lifecycle after default-priority startup observers and `@Startup` beans.
+At each named boundary, the bridge fires a synchronous CDI event after the same-phase CDI participants it discovered
+at startup:
+
+| Phase | CDI event | When it fires |
+| --- | --- | --- |
+| `INFRASTRUCTURE_READY` | `ProcessApplicationInfrastructureReadyEvent` | Process Engine API infrastructure is available. |
+| `SUBSCRIPTION_REGISTRATION` | `TaskSubscriptionRegistrationEvent` | Applications register subscriptions using the API from the event context. |
+| `SUBSCRIPTIONS_REGISTERED` | `TaskSubscriptionsRegisteredEvent` | The synchronous subscription registration window has closed. |
+| `RUNNING` | `ProcessApplicationRunningEvent` | The enabled Camunda 8 adapter has started its configured workers and schedules. `CUSTOM` delivery remains application-owned. |
+| `STOPPING` | `ProcessApplicationStoppingEvent` | The adapter has attempted to stop its schedules and close its workers; applications can unsubscribe. |
+| `STOPPED` | `ProcessApplicationStoppedEvent` | Lifecycle shutdown finishes before CDI disposes the client. The adapter never disposes an application-provided client. |
+
+For additional phases, implement `ProcessApplicationLifecycleParticipant` in a CDI bean. The bridge registers CDI
+participants automatically.
+
+### Use the lifecycle bridge without Camunda 8
+
+The Camunda 8 runtime already includes the bridge. For another Quarkus adapter, install the standalone artifact from
+this repository with `./mvnw -pl engine-adapter/c8-quarkus/lifecycle -am install -DskipTests` and add it as a normal
+dependency. Use the version from the root `pom.xml`:
+
+```xml
+<dependency>
+  <groupId>dev.bpm-crafters.process-engine-adapters</groupId>
+  <artifactId>process-engine-api-lifecycle-quarkus</artifactId>
+  <version>2026.11.2-SNAPSHOT</version>
+</dependency>
 ```
 
 ## Override defaults
@@ -251,5 +294,5 @@ class ApplicationClient {
 }
 ```
 
-See the [follow-up plan](quarkus-follow-ups.md) for lifecycle, core-adapter, and compatibility work
+See the [follow-up plan](quarkus-follow-ups.md) for core-adapter and compatibility work
 that this extension does not introduce.

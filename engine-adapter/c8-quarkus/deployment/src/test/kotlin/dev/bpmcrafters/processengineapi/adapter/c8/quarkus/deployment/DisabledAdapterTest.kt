@@ -11,6 +11,8 @@ import dev.bpmcrafters.processengineapi.correlation.SignalApi
 import dev.bpmcrafters.processengineapi.decision.EvaluateDecisionApi
 import dev.bpmcrafters.processengineapi.deploy.DeploymentApi
 import dev.bpmcrafters.processengineapi.impl.task.SubscriptionRepository
+import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationLifecycle
+import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationPhase
 import dev.bpmcrafters.processengineapi.process.StartProcessApi
 import dev.bpmcrafters.processengineapi.task.ServiceTaskCompletionApi
 import dev.bpmcrafters.processengineapi.task.TaskSubscriptionApi
@@ -43,5 +45,7 @@ class DisabledAdapterTest {
     )) {
       assertThat(Arc.container().instance(type).isAvailable).`as`(type.simpleName).isFalse()
     }
+    assertThat(Arc.container().instance(ProcessApplicationLifecycle::class.java).get().getPhase())
+      .isEqualTo(ProcessApplicationPhase.NOT_STARTED)
   }
 }

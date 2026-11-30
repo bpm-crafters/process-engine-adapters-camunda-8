@@ -37,8 +37,8 @@ class C8AdapterLifecycleTest {
   @Test
   fun `custom strategies do not start or stop application deliveries`() {
     val fixture = Fixture("CUSTOM", "CUSTOM", emptyMap())
-    fixture.lifecycle.start(null)
-    fixture.lifecycle.stop(null)
+    fixture.lifecycle.start()
+    fixture.lifecycle.stop()
     verifyNoInteractions(fixture.service, fixture.pull, fixture.listener, fixture.refresh, fixture.registration, fixture.executor)
   }
 
@@ -46,12 +46,12 @@ class C8AdapterLifecycleTest {
   fun `scheduled iterations continue after exceptions and stop before workers`() {
     val fixture = Fixture("SUBSCRIPTION", "SCHEDULED", emptyMap())
     doThrow(IllegalStateException("one iteration")).doNothing().whenever(fixture.pull).refresh()
-    fixture.lifecycle.start(null)
+    fixture.lifecycle.start()
     val iteration = fixture.iteration()
     iteration.run()
     iteration.run()
     verify(fixture.pull, times(2)).refresh()
-    fixture.lifecycle.stop(null)
+    fixture.lifecycle.stop()
     val order = inOrder(fixture.future, fixture.executor, fixture.service)
     order.verify(fixture.future).cancel(false)
     order.verify(fixture.executor).shutdown()
@@ -83,9 +83,9 @@ class C8AdapterLifecycleTest {
     try {
       doReturn(scheduler).whenever(fixture.lifecycle).newExecutor()
       try {
-        fixture.lifecycle.start(null)
+        fixture.lifecycle.start()
         assertThat(entered.await(5, TimeUnit.SECONDS)).`as`("refresh entered").isTrue()
-        val stopping = stopper.submit(Runnable { fixture.lifecycle.stop(null) })
+        val stopping = stopper.submit(Runnable { fixture.lifecycle.stop() })
         try {
           assertThat(scheduler.shutdownStarted.await(5, TimeUnit.SECONDS)).`as`("scheduler shutdown started").isTrue()
           assertThat(stopping.isDone).isFalse()
@@ -105,7 +105,7 @@ class C8AdapterLifecycleTest {
         }
       } finally {
         release.countDown()
-        fixture.lifecycle.stop(null)
+        fixture.lifecycle.stop()
       }
     } finally {
       try {
@@ -123,19 +123,19 @@ class C8AdapterLifecycleTest {
     val fixture = Fixture("CUSTOM", "SCHEDULED", emptyMap())
     val fatal = AssertionError("fatal")
     doThrow(fatal).whenever(fixture.pull).refresh()
-    fixture.lifecycle.start(null)
+    fixture.lifecycle.start()
     assertThatThrownBy { fixture.iteration().run() }.isSameAs(fatal)
-    fixture.lifecycle.stop(null)
+    fixture.lifecycle.stop()
   }
 
   @Test
   fun `starts and stops only once`() {
     val fixture = Fixture("SUBSCRIPTION", "SCHEDULED", emptyMap())
-    fixture.lifecycle.start(null)
-    fixture.lifecycle.start(null)
-    fixture.lifecycle.stop(null)
-    fixture.lifecycle.stop(null)
-    fixture.lifecycle.start(null)
+    fixture.lifecycle.start()
+    fixture.lifecycle.start()
+    fixture.lifecycle.stop()
+    fixture.lifecycle.stop()
+    fixture.lifecycle.start()
     verify(fixture.service).subscribe()
     verify(fixture.service).close()
     verify(fixture.executor).shutdown()
@@ -148,15 +148,15 @@ class C8AdapterLifecycleTest {
     try {
       doAnswer {
         caller.submit(Runnable {
-          assertThatIllegalStateException().isThrownBy { fixture.lifecycle.stop(null) }
+          assertThatIllegalStateException().isThrownBy { fixture.lifecycle.stop() }
             .withMessage("Adapter cleanup is already in progress")
         }).get(5, TimeUnit.SECONDS)
         null
       }.whenever(fixture.service).close()
 
-      fixture.lifecycle.start(null)
-      fixture.lifecycle.stop(null)
-      fixture.lifecycle.stop(null)
+      fixture.lifecycle.start()
+      fixture.lifecycle.stop()
+      fixture.lifecycle.stop()
       verify(fixture.service).close()
     } finally {
       caller.shutdownNow()
@@ -167,17 +167,17 @@ class C8AdapterLifecycleTest {
   @Test
   fun `shutdown before startup does not create resources`() {
     val fixture = Fixture("SUBSCRIPTION", "SCHEDULED", emptyMap())
-    fixture.lifecycle.stop(null)
-    fixture.lifecycle.start(null)
+    fixture.lifecycle.stop()
+    fixture.lifecycle.start()
     verifyNoInteractions(fixture.service, fixture.pull, fixture.executor)
   }
 
   @Test
   fun `refreshing subscribes before scheduling and unsubscribes after schedule stops`() {
     val fixture = Fixture("CUSTOM", "SUBSCRIPTION_REFRESHING", emptyMap())
-    fixture.lifecycle.start(null)
+    fixture.lifecycle.start()
     fixture.iteration().run()
-    fixture.lifecycle.stop(null)
+    fixture.lifecycle.stop()
     val order = inOrder(fixture.refresh, fixture.executor)
     order.verify(fixture.refresh).subscribe()
     order.verify(fixture.executor).scheduleAtFixedRate(any<Runnable>(), eq(0L), eq(5L), eq(TimeUnit.SECONDS))
@@ -190,13 +190,13 @@ class C8AdapterLifecycleTest {
   @Test
   fun `listener registers then preloads then subscribes without polling`() {
     val fixture = Fixture("SUBSCRIPTION", "LISTENER", emptyMap())
-    fixture.lifecycle.start(null)
+    fixture.lifecycle.start()
     val order = inOrder(fixture.registration, fixture.pull, fixture.listener)
     order.verify(fixture.registration).registerIfEnabled()
     order.verify(fixture.pull).refresh()
     order.verify(fixture.listener).subscribe()
     verifyNoInteractions(fixture.executor)
-    fixture.lifecycle.stop(null)
+    fixture.lifecycle.stop()
     verify(fixture.service).close()
     verify(fixture.listener).close()
   }
@@ -204,19 +204,19 @@ class C8AdapterLifecycleTest {
   @Test
   fun `listener can skip preload`() {
     val fixture = Fixture("CUSTOM", "LISTENER", mapOf("user-tasks.listener.preload-existing-tasks" to "false"))
-    fixture.lifecycle.start(null)
+    fixture.lifecycle.start()
     verifyNoInteractions(fixture.pull)
     verify(fixture.listener).subscribe()
-    fixture.lifecycle.stop(null)
+    fixture.lifecycle.stop()
   }
 
   @Test
   fun `listener preload exception still subscribes`() {
     val fixture = Fixture("CUSTOM", "LISTENER", emptyMap())
     doThrow(IllegalStateException("preload")).whenever(fixture.pull).refresh()
-    fixture.lifecycle.start(null)
+    fixture.lifecycle.start()
     verify(fixture.listener).subscribe()
-    fixture.lifecycle.stop(null)
+    fixture.lifecycle.stop()
   }
 
   @Test
@@ -224,7 +224,7 @@ class C8AdapterLifecycleTest {
     val fixture = Fixture("SUBSCRIPTION", "LISTENER", emptyMap())
     val failure = IllegalStateException("registration")
     doThrow(failure).whenever(fixture.registration).registerIfEnabled()
-    assertThatThrownBy { fixture.lifecycle.start(null) }.isSameAs(failure)
+    assertThatThrownBy { fixture.lifecycle.start() }.isSameAs(failure)
     verifyNoInteractions(fixture.pull)
     verify(fixture.listener, never()).subscribe()
     verify(fixture.listener).close()
@@ -236,7 +236,7 @@ class C8AdapterLifecycleTest {
     val fixture = Fixture("SUBSCRIPTION", "LISTENER", emptyMap())
     val fatal = AssertionError("preload fatal")
     doThrow(fatal).whenever(fixture.pull).refresh()
-    assertThatThrownBy { fixture.lifecycle.start(null) }.isSameAs(fatal)
+    assertThatThrownBy { fixture.lifecycle.start() }.isSameAs(fatal)
     verify(fixture.listener, never()).subscribe()
     verify(fixture.listener).close()
     verify(fixture.service).close()
@@ -249,11 +249,11 @@ class C8AdapterLifecycleTest {
     val closingFailure = IllegalStateException("close")
     doThrow(failure).whenever(fixture.service).subscribe()
     doThrow(closingFailure).whenever(fixture.service).close()
-    assertThatThrownBy { fixture.lifecycle.start(null) }.isSameAs(failure)
+    assertThatThrownBy { fixture.lifecycle.start() }.isSameAs(failure)
     assertThat(failure.suppressed).hasSize(1)
     assertThat(failure.suppressed.single()).hasCause(closingFailure)
     verifyNoInteractions(fixture.pull, fixture.executor)
-    fixture.lifecycle.stop(null)
+    fixture.lifecycle.stop()
     verify(fixture.service).close()
   }
 
@@ -261,7 +261,7 @@ class C8AdapterLifecycleTest {
   fun `listener startup failure closes both components`() {
     val fixture = Fixture("SUBSCRIPTION", "LISTENER", emptyMap())
     doThrow(IllegalStateException("subscribe")).whenever(fixture.listener).subscribe()
-    assertThatIllegalStateException().isThrownBy { fixture.lifecycle.start(null) }
+    assertThatIllegalStateException().isThrownBy { fixture.lifecycle.start() }
     verify(fixture.service).close()
     verify(fixture.listener).close()
   }
@@ -270,7 +270,7 @@ class C8AdapterLifecycleTest {
   fun `refreshing startup failure unsubscribes`() {
     val fixture = Fixture("SUBSCRIPTION", "SUBSCRIPTION_REFRESHING", emptyMap())
     doThrow(IllegalStateException("subscribe")).whenever(fixture.refresh).subscribe()
-    assertThatIllegalStateException().isThrownBy { fixture.lifecycle.start(null) }
+    assertThatIllegalStateException().isThrownBy { fixture.lifecycle.start() }
     verify(fixture.refresh).unsubscribeAll()
     verify(fixture.service).close()
     verifyNoInteractions(fixture.executor)
@@ -281,7 +281,7 @@ class C8AdapterLifecycleTest {
     val fixture = Fixture("SUBSCRIPTION", "SCHEDULED", emptyMap())
     whenever(fixture.executor.scheduleAtFixedRate(any<Runnable>(), any(), any(), any()))
       .thenThrow(IllegalStateException("rejected"))
-    assertThatIllegalStateException().isThrownBy { fixture.lifecycle.start(null) }
+    assertThatIllegalStateException().isThrownBy { fixture.lifecycle.start() }
     verify(fixture.executor).shutdown()
     verify(fixture.service).close()
   }
@@ -291,10 +291,10 @@ class C8AdapterLifecycleTest {
     val fixture = Fixture("SUBSCRIPTION", "LISTENER", emptyMap())
     val serviceFailure = IllegalStateException("service close")
     val listenerFailure = IllegalStateException("listener close")
-    fixture.lifecycle.start(null)
+    fixture.lifecycle.start()
     doThrow(serviceFailure).whenever(fixture.service).close()
     doThrow(listenerFailure).whenever(fixture.listener).close()
-    assertThatIllegalStateException().isThrownBy { fixture.lifecycle.stop(null) }.withCause(serviceFailure)
+    assertThatIllegalStateException().isThrownBy { fixture.lifecycle.stop() }.withCause(serviceFailure)
     assertThat(serviceFailure.suppressed).containsExactly(listenerFailure)
     verify(fixture.listener).close()
   }
@@ -303,9 +303,9 @@ class C8AdapterLifecycleTest {
   fun `cleanup fatal error still attempts remaining components`() {
     val fixture = Fixture("SUBSCRIPTION", "LISTENER", emptyMap())
     val fatal = AssertionError("close fatal")
-    fixture.lifecycle.start(null)
+    fixture.lifecycle.start()
     doThrow(fatal).whenever(fixture.service).close()
-    assertThatThrownBy { fixture.lifecycle.stop(null) }.isSameAs(fatal)
+    assertThatThrownBy { fixture.lifecycle.stop() }.isSameAs(fatal)
     verify(fixture.listener).close()
   }
 
@@ -313,8 +313,8 @@ class C8AdapterLifecycleTest {
   fun `waits then interrupts stuck schedule`() {
     val fixture = Fixture("SUBSCRIPTION", "SCHEDULED", emptyMap())
     whenever(fixture.executor.awaitTermination(30, TimeUnit.SECONDS)).thenReturn(false, true)
-    fixture.lifecycle.start(null)
-    fixture.lifecycle.stop(null)
+    fixture.lifecycle.start()
+    fixture.lifecycle.stop()
     verify(fixture.executor).shutdownNow()
     verify(fixture.executor, times(2)).awaitTermination(30, TimeUnit.SECONDS)
     verify(fixture.service).close()
@@ -324,8 +324,8 @@ class C8AdapterLifecycleTest {
   fun `schedule timeout does not skip worker cleanup`() {
     val fixture = Fixture("SUBSCRIPTION", "SCHEDULED", emptyMap())
     whenever(fixture.executor.awaitTermination(30, TimeUnit.SECONDS)).thenReturn(false)
-    fixture.lifecycle.start(null)
-    assertThatIllegalStateException().isThrownBy { fixture.lifecycle.stop(null) }
+    fixture.lifecycle.start()
+    assertThatIllegalStateException().isThrownBy { fixture.lifecycle.stop() }
       .withCauseInstanceOf(IllegalStateException::class.java)
     verify(fixture.service).close()
   }
@@ -334,9 +334,9 @@ class C8AdapterLifecycleTest {
   fun `interrupted shutdown restores interrupt and closes workers`() {
     val fixture = Fixture("SUBSCRIPTION", "SCHEDULED", emptyMap())
     whenever(fixture.executor.awaitTermination(30, TimeUnit.SECONDS)).thenThrow(InterruptedException("stop"))
-    fixture.lifecycle.start(null)
+    fixture.lifecycle.start()
     try {
-      assertThatIllegalStateException().isThrownBy { fixture.lifecycle.stop(null) }
+      assertThatIllegalStateException().isThrownBy { fixture.lifecycle.stop() }
         .withCauseInstanceOf(InterruptedException::class.java)
       assertThat(Thread.currentThread().isInterrupted).isTrue()
       verify(fixture.executor).shutdownNow()
@@ -366,7 +366,7 @@ class C8AdapterLifecycleTest {
     val fatal = AssertionError("same fatal")
     doThrow(fatal).whenever(fixture.service).subscribe()
     doThrow(fatal).whenever(fixture.service).close()
-    assertThatThrownBy { fixture.lifecycle.start(null) }.isSameAs(fatal)
+    assertThatThrownBy { fixture.lifecycle.start() }.isSameAs(fatal)
     assertThat(fatal.suppressed).isEmpty()
   }
 
@@ -374,10 +374,10 @@ class C8AdapterLifecycleTest {
   fun `cleanup can aggregate the same failure without self suppression`() {
     val fixture = Fixture("SUBSCRIPTION", "LISTENER", emptyMap())
     val failure = IllegalStateException("same close failure")
-    fixture.lifecycle.start(null)
+    fixture.lifecycle.start()
     doThrow(failure).whenever(fixture.service).close()
     doThrow(failure).whenever(fixture.listener).close()
-    assertThatIllegalStateException().isThrownBy { fixture.lifecycle.stop(null) }.withCause(failure)
+    assertThatIllegalStateException().isThrownBy { fixture.lifecycle.stop() }.withCause(failure)
     assertThat(failure.suppressed).isEmpty()
     verify(fixture.listener).close()
   }

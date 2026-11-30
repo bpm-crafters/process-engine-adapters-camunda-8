@@ -1,11 +1,12 @@
 package dev.bpmcrafters.processengineapi.adapter.c8.quarkus.it;
 
 import dev.bpmcrafters.processengineapi.CommonRestrictions;
+import dev.bpmcrafters.processengineapi.quarkus.lifecycle.ProcessApplicationStoppingEvent;
+import dev.bpmcrafters.processengineapi.quarkus.lifecycle.TaskSubscriptionRegistrationEvent;
 import dev.bpmcrafters.processengineapi.task.*;
-import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -16,18 +17,46 @@ import org.eclipse.microprofile.config.ConfigProvider;
 public class TaskHistory {
   public static final String STRATEGY = "quarkus.process-engine-api.c8.user-tasks.delivery-strategy";
   private final List<Event> events = new CopyOnWriteArrayList<>();
-  @Inject TaskSubscriptionApi subscriptions;
+  private final List<TaskSubscription> serviceSubscriptions = new ArrayList<>();
+  private TaskSubscriptionApi subscriptions;
   private TaskSubscription userSubscription;
 
-  void start(@Observes final StartupEvent event) {
+  void start(@Observes final TaskSubscriptionRegistrationEvent event) {
+    subscriptions = event.getContext().getTaskSubscriptionApi();
     for (final var topic : List.of("execute-action-external", "quarkus-message-observed",
         "quarkus-signal-observed", "quarkus-service-error")) {
-      subscribe(TaskType.EXTERNAL, topic, Map.of());
+      serviceSubscriptions.add(subscribe(TaskType.EXTERNAL, topic, Map.of()));
     }
     final var element = strategy().equals("SUBSCRIPTION_REFRESHING")
         ? "user-perform-task-job-based" : "user-perform-task";
     userSubscription = subscribe(TaskType.USER, element,
         Map.of(CommonRestrictions.PROCESS_DEFINITION_KEY, "simple-process"));
+  }
+
+  synchronized void stop(@Observes final ProcessApplicationStoppingEvent event) {
+    if (userSubscription != null) {
+      serviceSubscriptions.add(userSubscription);
+      userSubscription = null;
+    }
+    Throwable failure = null;
+    for (final var subscription : serviceSubscriptions) {
+      try {
+        subscriptions.unsubscribe(new UnsubscribeFromTaskCmd(subscription)).join();
+      } catch (final RuntimeException | Error unsubscribeFailure) {
+        if (failure == null) {
+          failure = unsubscribeFailure;
+        } else if (failure != unsubscribeFailure) {
+          failure.addSuppressed(unsubscribeFailure);
+        }
+      }
+    }
+    serviceSubscriptions.clear();
+    if (failure instanceof RuntimeException exception) {
+      throw exception;
+    }
+    if (failure instanceof Error error) {
+      throw error;
+    }
   }
 
   private TaskSubscription subscribe(final TaskType type, final String description,
@@ -46,8 +75,11 @@ public class TaskHistory {
     return events.stream().filter(e -> ids.contains(e.taskId())).toList();
   }
 
-  public void unsubscribeUser() {
-    subscriptions.unsubscribe(new UnsubscribeFromTaskCmd(userSubscription)).join();
+  public synchronized void unsubscribeUser() {
+    if (userSubscription != null) {
+      subscriptions.unsubscribe(new UnsubscribeFromTaskCmd(userSubscription)).join();
+      userSubscription = null;
+    }
   }
 
   public static String strategy() {

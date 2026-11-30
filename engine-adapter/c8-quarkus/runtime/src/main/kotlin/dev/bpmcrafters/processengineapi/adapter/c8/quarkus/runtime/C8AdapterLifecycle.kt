@@ -5,12 +5,12 @@ import dev.bpmcrafters.processengineapi.adapter.c8.task.delivery.ListenerUserTas
 import dev.bpmcrafters.processengineapi.adapter.c8.task.delivery.PullUserTaskDelivery
 import dev.bpmcrafters.processengineapi.adapter.c8.task.delivery.SubscribingRefreshingZeebeJobUserTaskDelivery
 import dev.bpmcrafters.processengineapi.adapter.c8.task.delivery.SubscribingServiceTaskDelivery
+import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationLifecycleContext
+import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationLifecycleParticipant
+import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationPhase
 import io.github.oshai.kotlinlogging.KotlinLogging
-import io.quarkus.runtime.ShutdownEvent
-import io.quarkus.runtime.StartupEvent
-import jakarta.annotation.Priority
-import jakarta.enterprise.event.Observes
 import jakarta.enterprise.inject.Instance
+import jakarta.enterprise.inject.Produces
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.concurrent.Executors
@@ -30,13 +30,6 @@ class C8AdapterLifecycle @Inject constructor(
   private val listeners: Instance<ListenerUserTaskDelivery>,
   private val registrations: Instance<GlobalUserTaskListenerRegistrationHelper>
 ) {
-  companion object {
-    /** Runs after application StartupEvent observers and @Startup beans at CDI default priority 2500. */
-    const val STARTUP_PRIORITY = 3000
-    /** Stops adapter workers before default-priority application/client shutdown observers. */
-    const val SHUTDOWN_PRIORITY = 2000
-  }
-
   private val cleanup = mutableListOf<AutoCloseable>()
   private var executor: ScheduledExecutorService? = null
   private var schedule: ScheduledFuture<*>? = null
@@ -44,7 +37,22 @@ class C8AdapterLifecycle @Inject constructor(
   private var stopped = false
   private var stopping = false
 
-  fun start(@Observes @Priority(STARTUP_PRIORITY) event: StartupEvent?) {
+  @Produces
+  @Singleton
+  fun startDelivery(): ProcessApplicationLifecycleParticipant = DeliveryParticipant(ProcessApplicationPhase.RUNNING, ::start)
+
+  @Produces
+  @Singleton
+  fun stopDelivery(): ProcessApplicationLifecycleParticipant = DeliveryParticipant(ProcessApplicationPhase.STOPPING, ::stop)
+
+  private class DeliveryParticipant(private val phase: Int, private val action: () -> Unit) :
+    ProcessApplicationLifecycleParticipant {
+    override fun getPhase() = phase
+
+    override fun onPhase(context: ProcessApplicationLifecycleContext) = action()
+  }
+
+  fun start() {
     try {
       synchronized(this) {
         if (started || stopped) return
@@ -64,7 +72,7 @@ class C8AdapterLifecycle @Inject constructor(
 
   private fun cleanupAfterStartupFailure(failure: Throwable) {
     try {
-      stop(null)
+      stop()
     } catch (closingFailure: RuntimeException) {
       if (failure !== closingFailure) failure.addSuppressed(closingFailure)
     } catch (closingFailure: Error) {
@@ -128,7 +136,7 @@ class C8AdapterLifecycle @Inject constructor(
     Thread(runnable, "C8-ADAPTER-USER-TASKS")
   }
 
-  fun stop(@Observes @Priority(SHUTDOWN_PRIORITY) event: ShutdownEvent?) {
+  fun stop() {
     val actions = synchronized(this) {
       check(!stopping) { "Adapter cleanup is already in progress" }
       if (stopped) return

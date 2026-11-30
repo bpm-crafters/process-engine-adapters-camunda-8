@@ -8,7 +8,9 @@ class DefaultClientStartupFailureTest {
   companion object {
     @JvmField
     @RegisterExtension
-    val APPLICATION: QuarkusUnitTest = ClientLifecycleTestSupport.application(fail = true)
+    val APPLICATION: QuarkusUnitTest = ClientLifecycleTestSupport.application(
+      failure = ClientLifecycleTestSupport.StartupFailure.WORKER
+    )
   }
 
   @Test

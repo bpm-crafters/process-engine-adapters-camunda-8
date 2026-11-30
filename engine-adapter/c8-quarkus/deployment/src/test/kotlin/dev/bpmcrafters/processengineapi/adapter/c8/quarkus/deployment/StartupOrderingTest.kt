@@ -1,9 +1,13 @@
 package dev.bpmcrafters.processengineapi.adapter.c8.quarkus.deployment
 
-import dev.bpmcrafters.processengineapi.adapter.c8.quarkus.runtime.C8AdapterLifecycle
+import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationLifecycle
+import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationLifecycleContext
+import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationLifecycleParticipant
+import dev.bpmcrafters.processengineapi.lifecycle.ProcessApplicationPhase
+import dev.bpmcrafters.processengineapi.quarkus.lifecycle.ProcessApplicationStoppingEvent
+import dev.bpmcrafters.processengineapi.quarkus.lifecycle.TaskSubscriptionRegistrationEvent
 import dev.bpmcrafters.processengineapi.task.SubscribeForTaskCmd
 import dev.bpmcrafters.processengineapi.task.TaskHandler
-import dev.bpmcrafters.processengineapi.task.TaskSubscriptionApi
 import dev.bpmcrafters.processengineapi.task.TaskTerminationHandler
 import dev.bpmcrafters.processengineapi.task.TaskType
 import io.camunda.client.CamundaClient
@@ -13,10 +17,11 @@ import io.camunda.client.api.worker.JobWorkerBuilderStep1.JobWorkerBuilderStep2
 import io.camunda.client.api.worker.JobWorkerBuilderStep1.JobWorkerBuilderStep3
 import io.quarkus.arc.Arc
 import io.quarkus.runtime.Startup
-import io.quarkus.runtime.StartupEvent
 import io.quarkus.test.QuarkusUnitTest
 import jakarta.annotation.PostConstruct
+import jakarta.annotation.Priority
 import jakarta.enterprise.event.Observes
+import jakarta.enterprise.inject.Alternative
 import jakarta.enterprise.inject.Produces
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -37,7 +42,7 @@ class StartupOrderingTest {
     val APPLICATION: QuarkusUnitTest = StrategyTestSupport.application("SUBSCRIPTION", "CUSTOM")
       .withApplicationRoot { archive -> archive.addClasses(
         StrategyTestSupport::class.java, StrategyTestSupport.Companion::class.java, State::class.java,
-        ClientProducer::class.java, ApplicationSubscriptions::class.java, StartupBean::class.java
+        ClientProducer::class.java, ApplicationSubscriptions::class.java, StartupBean::class.java, AuditParticipant::class.java
       ) }
       .overrideRuntimeConfigKey("quarkus.process-engine-api.c8.client.grpc-address", "unused invalid endpoint")
       .overrideRuntimeConfigKey("quarkus.process-engine-api.c8.client.oauth.client-id", "unused-partial-oauth")
@@ -46,18 +51,29 @@ class StartupOrderingTest {
   }
 
   @field:Inject lateinit var state: State
-  @field:Inject lateinit var lifecycle: C8AdapterLifecycle
+  @field:Inject lateinit var lifecycle: ProcessApplicationLifecycle
   @field:Inject lateinit var client: CamundaClient
 
   @Test
   fun `application startup registration precedes worker creation and adapter does not close client`() {
-    assertThat(state.events).contains("startup-bean", "subscription-registered", "worker-opened")
-    assertThat(state.events.indexOf("worker-opened")).isGreaterThan(state.events.indexOf("startup-bean"))
-    assertThat(state.events.indexOf("worker-opened")).isGreaterThan(state.events.indexOf("subscription-registered"))
-    lifecycle.stop(null)
+    assertThat(state.events).containsExactly("startup-bean", "subscription-registered", "audit-running", "worker-opened")
+    assertThat(lifecycle.getPhase()).isEqualTo(ProcessApplicationPhase.RUNNING)
+    lifecycle.transitionTo(ProcessApplicationPhase.STOPPED)
+    assertThat(state.events).endsWith("worker-opened", "application-stopping")
     verify(state.worker).close()
     Arc.container().instance(CamundaClient::class.java).destroy()
     verify(client, never()).close()
+  }
+
+  @Singleton
+  @Alternative
+  @Priority(10)
+  class AuditParticipant @Inject constructor(private val state: State) : ProcessApplicationLifecycleParticipant {
+    override fun getPhase() = ProcessApplicationPhase.RUNNING
+
+    override fun onPhase(context: ProcessApplicationLifecycleContext) {
+      state.events.add("audit-running")
+    }
   }
 
   @Singleton
@@ -79,14 +95,18 @@ class StartupOrderingTest {
 
   @Singleton
   class ApplicationSubscriptions {
-    @field:Inject lateinit var subscriptions: TaskSubscriptionApi
     @field:Inject lateinit var state: State
 
-    fun register(@Observes event: StartupEvent) {
-      subscriptions.subscribeForTask(SubscribeForTaskCmd(
+    fun register(@Observes event: TaskSubscriptionRegistrationEvent) {
+      event.context.getTaskSubscriptionApi().subscribeForTask(SubscribeForTaskCmd(
         emptyMap(), TaskType.EXTERNAL, "test-job", emptySet(), TaskHandler { _, _ -> }, TaskTerminationHandler { }
       )).join()
       state.events.add("subscription-registered")
+    }
+
+    fun stopping(@Observes event: ProcessApplicationStoppingEvent) {
+      verify(state.worker).close()
+      state.events.add("application-stopping")
     }
   }
 

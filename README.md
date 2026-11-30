@@ -112,6 +112,7 @@ The library contains of the following Maven modules:
 
 - `process-engine-adapter-camunda-platform-c8-core`: framework-independent Camunda 8 adapter implementation
 - `process-engine-adapter-camunda-platform-c8-spring-boot-starter`: Spring Boot wiring for the adapter
+- `process-engine-api-lifecycle-quarkus`: engine-independent CDI lifecycle bridge (`engine-adapter/c8-quarkus/lifecycle`)
 - `process-engine-adapter-camunda-platform-c8-quarkus`: Quarkus extension runtime (`engine-adapter/c8-quarkus/runtime`)
 - `process-engine-adapter-camunda-platform-c8-quarkus-deployment`: Quarkus build-time integration, resolved automatically (`engine-adapter/c8-quarkus/deployment`)
 - `engine-adapter/c8-quarkus/integration-tests`: non-published JVM verification application

@@ -6,6 +6,7 @@ import dev.bpmcrafters.processengineapi.adapter.c8.task.delivery.ListenerUserTas
 import dev.bpmcrafters.processengineapi.adapter.c8.task.delivery.SubscribingRefreshingZeebeJobUserTaskDelivery
 import dev.bpmcrafters.processengineapi.impl.task.SubscriptionRepository
 import dev.bpmcrafters.processengineapi.impl.task.TaskSubscriptionHandle
+import dev.bpmcrafters.processengineapi.quarkus.lifecycle.TaskSubscriptionRegistrationEvent
 import dev.bpmcrafters.processengineapi.task.SubscribeForTaskCmd
 import dev.bpmcrafters.processengineapi.task.TaskHandler
 import dev.bpmcrafters.processengineapi.task.TaskSubscription
@@ -19,7 +20,6 @@ import io.camunda.client.api.worker.JobWorkerBuilderStep1
 import io.camunda.client.api.worker.JobWorkerBuilderStep1.JobWorkerBuilderStep2
 import io.camunda.client.api.worker.JobWorkerBuilderStep1.JobWorkerBuilderStep3
 import io.quarkus.arc.Arc
-import io.quarkus.runtime.StartupEvent
 import io.quarkus.test.QuarkusUnitTest
 import jakarta.enterprise.event.Observes
 import jakarta.enterprise.inject.Produces
@@ -90,8 +90,8 @@ abstract class SubscribingDeliveryTestSupport {
     val worker = mock<JobWorker>()
     lateinit var subscription: TaskSubscription
 
-    fun register(@Observes event: StartupEvent, subscriptions: TaskSubscriptionApi) {
-      subscription = subscriptions.subscribeForTask(SubscribeForTaskCmd(
+    fun register(@Observes event: TaskSubscriptionRegistrationEvent) {
+      subscription = event.context.getTaskSubscriptionApi().subscribeForTask(SubscribeForTaskCmd(
         emptyMap(), TaskType.USER, "approve", emptySet(), TaskHandler { _, _ -> }, TaskTerminationHandler { }
       )).join()
     }
