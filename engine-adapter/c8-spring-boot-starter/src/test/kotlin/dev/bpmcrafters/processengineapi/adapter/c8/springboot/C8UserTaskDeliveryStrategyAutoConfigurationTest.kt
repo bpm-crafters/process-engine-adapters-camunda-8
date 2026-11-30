@@ -10,10 +10,11 @@ import dev.bpmcrafters.processengineapi.adapter.c8.task.completion.C8CamundaClie
 import dev.bpmcrafters.processengineapi.adapter.c8.task.delivery.PullUserTaskDelivery
 import dev.bpmcrafters.processengineapi.adapter.c8.task.delivery.SubscribingRefreshingZeebeJobUserTaskDelivery
 import dev.bpmcrafters.processengineapi.adapter.c8.task.delivery.ListenerUserTaskDelivery
+import dev.bpmcrafters.processengineapi.springboot.lifecycle.ProcessApplicationLifecycleAutoConfiguration
 import io.camunda.client.CamundaClient
-import io.mockk.mockk
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.mock
 import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import java.util.function.Supplier
@@ -25,10 +26,11 @@ class C8UserTaskDeliveryStrategyAutoConfigurationTest {
       AutoConfigurations.of(
         C8AdapterAutoConfiguration::class.java,
         C8CamundaClientAutoConfiguration::class.java,
-        C8SubscriptionAutoConfiguration::class.java
+        C8SubscriptionAutoConfiguration::class.java,
+        ProcessApplicationLifecycleAutoConfiguration::class.java
       )
     )
-    .withBean(CamundaClient::class.java, Supplier { mockk<CamundaClient>(relaxed = true) })
+    .withBean(CamundaClient::class.java, Supplier { mock<CamundaClient>() })
     .withPropertyValues(
       "$DEFAULT_PREFIX.enabled=true",
       "$DEFAULT_PREFIX.service-tasks.delivery-strategy=SUBSCRIPTION",

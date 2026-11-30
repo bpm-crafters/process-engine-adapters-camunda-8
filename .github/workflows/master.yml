@@ -18,7 +18,7 @@ jobs:
 
       # Setup JDK and .m2/settings.xml
       - name: Set up JDK
-        uses: actions/setup-java@v6.0.0
+        uses: actions/setup-java@v6.3.0
         with:
           java-version-file: .java-version
           distribution: 'zulu'
@@ -33,7 +33,7 @@ jobs:
 
       # Build
       - name: Build with Maven
-        run: ./mvnw clean verify -U -B -T4
+        run: ./mvnw clean verify -U -B -T4 -ntp
 
       # Get GPG private key into GPG
       - name: Import GPG Owner Trust
@@ -51,6 +51,6 @@ jobs:
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
 
       - name: Upload coverage information
-        uses: codecov/codecov-action@v7.0.0
+        uses: codecov/codecov-action@v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}

@@ -6,7 +6,7 @@
   <parent>
     <groupId>dev.bpm-crafters.process-engine-adapters</groupId>
     <artifactId>process-engine-adapter-camunda-platform-c8-root</artifactId>
-    <version>2026.09.1</version>
+    <version>2026.11.1</version>
     <relativePath>../../pom.xml</relativePath>
   </parent>
 
@@ -91,12 +91,6 @@
       <artifactId>testcontainers-junit-jupiter</artifactId>
       <scope>compile</scope>
     </dependency>
-    <dependency>
-      <groupId>io.mockk</groupId>
-      <artifactId>mockk-jvm</artifactId>
-      <scope>compile</scope>
-    </dependency>
-
     <dependency>
       <groupId>io.camunda</groupId>
       <artifactId>camunda-process-test-spring</artifactId>

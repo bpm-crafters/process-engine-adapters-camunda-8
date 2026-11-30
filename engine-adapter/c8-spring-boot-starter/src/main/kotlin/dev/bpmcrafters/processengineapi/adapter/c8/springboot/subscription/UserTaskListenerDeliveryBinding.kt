@@ -5,9 +5,6 @@ import dev.bpmcrafters.processengineapi.adapter.c8.task.delivery.GlobalUserTaskL
 import dev.bpmcrafters.processengineapi.adapter.c8.task.delivery.ListenerUserTaskDelivery
 import dev.bpmcrafters.processengineapi.adapter.c8.task.delivery.PullUserTaskDelivery
 import io.github.oshai.kotlinlogging.KotlinLogging
-import org.springframework.boot.context.event.ApplicationStartedEvent
-import org.springframework.context.event.EventListener
-import org.springframework.scheduling.annotation.Async
 
 private val logger = KotlinLogging.logger {}
 
@@ -18,9 +15,7 @@ open class UserTaskListenerDeliveryBinding(
   private val c8AdapterProperties: C8AdapterProperties,
 ) {
 
-  @EventListener
-  @Async
-  open fun scheduleUserTaskListenerSubscription(event: ApplicationStartedEvent) {
+  open fun start() {
     logger.trace { "PROCESS-ENGINE-C8-111: Registering global user task listener if enabled..." }
     globalUserTaskListenerRegistrationHelper.registerIfEnabled()
     logger.trace { "PROCESS-ENGINE-C8-112: Global user task listener registration checked." }
@@ -36,5 +31,9 @@ open class UserTaskListenerDeliveryBinding(
     logger.trace { "PROCESS-ENGINE-C8-104: Subscribing to user task listener jobs..." }
     listenerUserTaskDelivery.subscribe()
     logger.trace { "PROCESS-ENGINE-C8-105: Subscribed to user task listener jobs." }
+  }
+
+  open fun stop() {
+    listenerUserTaskDelivery.close()
   }
 }
