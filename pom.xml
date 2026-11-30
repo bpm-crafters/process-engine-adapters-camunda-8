@@ -5,13 +5,13 @@
   <parent>
     <groupId>dev.bpm-crafters.maven.parent</groupId>
     <artifactId>maven-parent</artifactId>
-    <version>2026.11.1</version>
+    <version>2026.11.3</version>
     <relativePath/>
   </parent>
 
   <groupId>dev.bpm-crafters.process-engine-adapters</groupId>
   <artifactId>process-engine-adapter-camunda-platform-c8-root</artifactId>
-  <version>2026.09.2-SNAPSHOT</version>
+  <version>2026.11.2-SNAPSHOT</version>
   <name>POM: Camunda 8 Adapter Project root</name>
   <description>Process Engine Adapters Camunda 8</description>
   <url>https://github.com/bpm-crafters/process-engine-adapters-camunda-8/</url>
@@ -21,11 +21,11 @@
     <!-- COMMON GLOBAL -->
     <process-engine-api.version>1.8</process-engine-api.version>
     <process-engine-api-lifecycle-spring-boot.version>2026.11.2</process-engine-api-lifecycle-spring-boot.version>
-    <process-engine-api-testing.version>2026.10.1</process-engine-api-testing.version>
+    <process-engine-api-testing.version>2026.11.1</process-engine-api-testing.version>
     <jackson-module-kotlin.version>2.23.0</jackson-module-kotlin.version>
 
     <!-- C8 -->
-    <camunda.version>8.10.10</camunda.version>
+    <camunda.version>8.10.12</camunda.version>
     <camunda.test.version>${camunda.version}</camunda.test.version>
     <spring-boot.version>4.1.0</spring-boot.version>
     <quarkus.version>3.40.1.1</quarkus.version>
@@ -35,7 +35,7 @@
     <assertj.version>3.27.7</assertj.version>
     <junit5.version>5.13.3</junit5.version>
     <jgiven.version>2.0.2</jgiven.version>
-    <awaitility.version>4.3.0</awaitility.version>
+    <awaitility.version>4.4.0</awaitility.version>
     <slf4j.verion>2.0.20</slf4j.verion>
     <testcontainers.version>2.0.5</testcontainers.version>
 

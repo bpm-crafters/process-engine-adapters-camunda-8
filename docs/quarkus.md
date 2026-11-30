@@ -18,7 +18,7 @@ version to the version from this checkout's root `pom.xml`, not the Camunda SDK 
 ```xml
 <properties>
   <quarkus.platform.version>3.40.1.1</quarkus.platform.version>
-  <process-engine-adapter-camunda-platform-c8.version>2026.09.2-SNAPSHOT</process-engine-adapter-camunda-platform-c8.version>
+  <process-engine-adapter-camunda-platform-c8.version>2026.11.2-SNAPSHOT</process-engine-adapter-camunda-platform-c8.version>
 </properties>
 
 <dependencyManagement>
