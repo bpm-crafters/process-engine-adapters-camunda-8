@@ -5,8 +5,8 @@ uses the framework-independent core adapter and the official Camunda Java Client
 
 ## Install
 
-The Quarkus artifacts are not yet released. From this repository's root, install the adapter BOM,
-runtime, and deployment artifacts into your local Maven repository:
+Use Java 21 to build and run the Quarkus adapter.
+Then, from this repository's root, install the adapter BOM, runtime, and deployment artifacts:
 
 ```sh
 ./mvnw -pl bom,engine-adapter/c8-quarkus/runtime,engine-adapter/c8-quarkus/deployment -am install -DskipTests
@@ -48,7 +48,7 @@ version to the version from this checkout's root `pom.xml`, not the Camunda SDK 
 </dependencies>
 ```
 
-Add only the runtime artifact. Quarkus automatically resolves
+Add only the runtime artifact; Maven resolves the lifecycle bridge transitively. Quarkus automatically resolves
 `process-engine-adapter-camunda-platform-c8-quarkus-deployment` during augmentation.
 Both artifacts appear in the adapter BOM. You do not need a separate Quarkiverse Camunda dependency.
 
@@ -240,17 +240,19 @@ participants automatically.
 
 ### Use the lifecycle bridge without Camunda 8
 
-The Camunda 8 runtime already includes the bridge. For another Quarkus adapter, install the standalone artifact from
-this repository with `./mvnw -pl engine-adapter/c8-quarkus/lifecycle -am install -DskipTests` and add it as a normal
-dependency. Use the version from the root `pom.xml`:
+For another Quarkus adapter, [install the bridge snapshot locally](#install) if needed and add the
+standalone dependency directly:
 
 ```xml
 <dependency>
-  <groupId>dev.bpm-crafters.process-engine-adapters</groupId>
+  <groupId>dev.bpm-crafters.process-engine-api</groupId>
   <artifactId>process-engine-api-lifecycle-quarkus</artifactId>
-  <version>2026.11.2-SNAPSHOT</version>
+  <version>2026.12.1-SNAPSHOT</version>
 </dependency>
 ```
+
+See the [bridge guide](https://github.com/bpm-crafters/process-engine-api-lifecycle-quarkus/blob/develop/docs/quarkus-bridge.md)
+for standalone configuration and usage.
 
 ## Override defaults
 
