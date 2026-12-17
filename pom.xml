@@ -21,12 +21,15 @@
     <!-- COMMON GLOBAL -->
     <process-engine-api.version>1.8</process-engine-api.version>
     <process-engine-api-lifecycle-spring-boot.version>2026.11.2</process-engine-api-lifecycle-spring-boot.version>
+    <process-engine-api-lifecycle-quarkus.version>2026.12.1</process-engine-api-lifecycle-quarkus.version>
     <process-engine-api-testing.version>2026.11.1</process-engine-api-testing.version>
     <jackson-module-kotlin.version>2.23.0</jackson-module-kotlin.version>
 
     <!-- C8 -->
     <camunda.version>8.10.12</camunda.version>
+    <camunda.test.version>${camunda.version}</camunda.test.version>
     <spring-boot.version>4.1.0</spring-boot.version>
+    <quarkus.version>3.40.1.1</quarkus.version>
 
     <!-- TEST -->
     <mockito.version>6.4.0</mockito.version>
@@ -44,6 +47,7 @@
     <module>engine-adapter/c8-core</module>
     <module>engine-adapter/c8-testing</module>
     <module>engine-adapter/c8-spring-boot-starter</module>
+    <module>engine-adapter/c8-quarkus</module>
     <module>bom</module>
     <!-- more modules see profiles -->
   </modules>
