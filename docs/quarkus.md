@@ -240,14 +240,13 @@ participants automatically.
 
 ### Use the lifecycle bridge without Camunda 8
 
-For another Quarkus adapter, [install the bridge snapshot locally](#install) if needed and add the
-standalone dependency directly:
+For another Quarkus adapter, add the standalone dependency from Maven Central:
 
 ```xml
 <dependency>
   <groupId>dev.bpm-crafters.process-engine-api</groupId>
   <artifactId>process-engine-api-lifecycle-quarkus</artifactId>
-  <version>2026.12.1-SNAPSHOT</version>
+  <version>2026.12.1</version>
 </dependency>
 ```
 
