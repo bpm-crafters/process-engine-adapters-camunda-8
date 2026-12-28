@@ -2,7 +2,7 @@
 
 
 [![incubating](https://img.shields.io/badge/lifecycle-INCUBATING-orange.svg)](https://github.com/holisticon#open-source-lifecycle)
-[![Development branches](https://github.com/bpm-crafters/process-engine-adapters-camunda-8/actions/workflows/development.yml/badge.svg)](https://github.com/bpm-crafters/process-engine-adapters-coamunda-8/actions/workflows/development.yml)
+[![Development branches](https://github.com/bpm-crafters/process-engine-adapters-camunda-8/actions/workflows/development.yml/badge.svg)](https://github.com/bpm-crafters/process-engine-adapters-camunda-8/actions/workflows/development.yml)
 [![Maven Central Version](https://img.shields.io/maven-central/v/dev.bpm-crafters.process-engine-adapters/process-engine-adapter-camunda-platform-c8-bom)](https://maven-badges.herokuapp.com/maven-central/dev.bpm-crafters.process-engine-adapters/process-engine-adapter-camunda-platform-c8-bom)
 [![Camunda Platform 8](https://img.shields.io/badge/Compatible%20with-Camunda%20Platform%208-26d07c)](https://img.shields.io/badge/Compatible%20with-Camunda%20Platform%208-26d07c)
 
@@ -23,8 +23,9 @@ This library provides an adapter implementation of Process Engine API for Camund
 | [2026.05.1](https://github.com/bpm-crafters/process-engine-adapters-camunda-8/releases/tag/2026.05.1)         | 8.9.5             | 1.5         |
 | [2026.04.1](https://github.com/bpm-crafters/process-engine-adapters-camunda-8/releases/tag/2026.04.1)         | 8.8.21            | 1.5         |
 | [2026.02.2](https://github.com/bpm-crafters/process-engine-adapters-camunda-8/releases/tag/2026.02.2)         | 8.8.14            | 1.5         |
+| [2026.02.1](https://github.com/bpm-crafters/process-engine-adapters-camunda-8/releases/tag/2026.02.1)         | 8.8.14            | 1.5         |
 | 2026.01.1                                                                                                     | 8.8.0             | 1.5         |
-| 2025.11.1                                                                                                     | 8.8.0             | 1.4         |
+| 2025.11.1                                                                                                     | 8.8.3             | 1.4         |
 | 2025.05.2                                                                                                     | 8.7.3             | 1.2         |
 | 2025.05.1                                                                                                     | 8.7.2             | 1.1         |
 | 2025.04.1                                                                                                     | 8.6.12            | 1.0         |
