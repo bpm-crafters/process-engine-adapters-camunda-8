@@ -23,7 +23,7 @@ the adapter version you want to use and `camunda.version` to the Camunda 8 versi
       <version>${camunda.version}</version>
     </dependency>
 
-    <!-- Required by the adapter at runtime, version managed by Spring Boot -->
+    <!-- Only needed up to and including adapter version 2026.11.1, later versions bring it along -->
     <dependency>
       <groupId>com.fasterxml.jackson.module</groupId>
       <artifactId>jackson-module-kotlin</artifactId>

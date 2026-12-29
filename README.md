@@ -65,8 +65,8 @@ For Spring Boot 3 projects, use the Spring Boot 3 Camunda starter instead:
 </dependency>
 ```
 
-For both Spring Boot versions, also add `jackson-module-kotlin`. The adapter requires it at runtime, and Spring Boot
-manages its version:
+Up to and including version 2026.11.1, also add `jackson-module-kotlin` for both Spring Boot versions. The adapter
+requires it at runtime, and Spring Boot manages its version. Later versions bring it along:
 
 ```xml
 <dependency>
