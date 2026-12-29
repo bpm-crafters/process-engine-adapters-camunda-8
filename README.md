@@ -65,6 +65,16 @@ For Spring Boot 3 projects, use the Spring Boot 3 Camunda starter instead:
 </dependency>
 ```
 
+For both Spring Boot versions, also add `jackson-module-kotlin`. The adapter requires it at runtime, and Spring Boot
+manages its version:
+
+```xml
+<dependency>
+  <groupId>com.fasterxml.jackson.module</groupId>
+  <artifactId>jackson-module-kotlin</artifactId>
+</dependency>
+```
+
 For Spring Boot 3, you currently also need to add Apache HttpComponents explicitly in the versions used by the
 working `examples/java-c8-sb3` sample. Look up the versions of `httpclient5` and `httpcore5` in
 [`examples/java-c8-sb3/pom.xml`](examples/java-c8-sb3/pom.xml) and set them as the properties `httpclient5.version`
