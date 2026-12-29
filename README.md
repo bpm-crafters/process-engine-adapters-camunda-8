@@ -15,7 +15,7 @@ This library provides an adapter implementation of Process Engine API for Camund
 
 | Adapter-8 Version                                                                                             | Camunda 8 Version | API Version |
 |---------------------------------------------------------------------------------------------------------------|-------------------|-------------|
-| [2026.11.1](https://github.com/bpm-crafters/process-engine-adapters-camunda-8/releases/tag/2026.11.01)        | 8.10.12           | 1.8         |
+| [2026.11.1](https://github.com/bpm-crafters/process-engine-adapters-camunda-8/releases/tag/2026.11.1)         | 8.10.12           | 1.8         |
 | [2026.09.1](https://github.com/bpm-crafters/process-engine-adapters-camunda-8/releases/tag/2026.09.1)         | 8.9.18            | 1.7         |
 | [2026.07.1](https://github.com/bpm-crafters/process-engine-adapters-camunda-8/releases/tag/2026.07.1)         | 8.9.11            | 1.7         |
 | [2026.06.2](https://github.com/bpm-crafters/process-engine-adapters-camunda-8/releases/tag/2026.06.2)         | 8.9.9             | 1.7         |
