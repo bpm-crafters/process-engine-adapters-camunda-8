@@ -90,7 +90,11 @@ internal class C8AssertApi(
   }
 
   private fun <T> eventually(block: () -> T): T =
-    await().pollInterval(polling.pollInterval).atMost(polling.timeout).until(block, Predicate { true })
+    await()
+      .pollInterval(polling.pollInterval)
+      .atMost(polling.timeout)
+      .ignoreExceptionsInstanceOf(IllegalArgumentException::class.java)
+      .until(block, Predicate { true })
 
   private fun selected(tasks: List<TaskInformation>): TaskInformation =
     requireNotNull(tasks.singleOrNull()) { "Expected exactly one task but found ${tasks.size}: $tasks" }
