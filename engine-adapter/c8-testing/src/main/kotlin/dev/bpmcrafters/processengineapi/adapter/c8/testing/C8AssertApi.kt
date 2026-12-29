@@ -23,16 +23,15 @@ internal class C8AssertApi(
   override fun processWaitsInUserTask(instanceId: String, taskDescriptionKey: String?, restrictions: Map<String, String>, predicate: Predicate<TaskInformation>?) =
     eventually { selected(query.findUserTasks(taskDescriptionKey, restrictions + (CommonRestrictions.PROCESS_INSTANCE_ID to instanceId), predicate)) }
 
-  override fun processWaitsInElement(instanceId: String, elementId: String, restrictions: Map<String, String>) = eventually {
-    require(
+  override fun processWaitsInElement(instanceId: String, elementId: String, restrictions: Map<String, String>) =
+    configuredWait().alias("process $instanceId to be active in element $elementId").until {
       client.newElementInstanceSearchRequest()
         .filter { it.processInstanceKey(instanceId.toLong()).elementId(elementId).state(ElementInstanceState.ACTIVE) }
         .send()
         .join()
         .items()
-        .isNotEmpty(),
-    ) { "Process $instanceId is not active in $elementId" }
-  }
+        .isNotEmpty()
+    }
 
   override fun userTaskIsSelected(taskDescriptionKey: String?, restrictions: Map<String, String>, predicate: Predicate<TaskInformation>?) =
     eventually { selected(query.findUserTasks(taskDescriptionKey, restrictions, predicate)) }
@@ -89,8 +88,11 @@ internal class C8AssertApi(
     }
   }
 
+  private fun configuredWait() =
+    await().pollInterval(polling.pollInterval).atMost(polling.timeout)
+
   private fun <T> eventually(block: () -> T): T =
-    await().pollInterval(polling.pollInterval).atMost(polling.timeout).until(block, Predicate { true })
+    configuredWait().until(block, Predicate { true })
 
   private fun selected(tasks: List<TaskInformation>): TaskInformation =
     requireNotNull(tasks.singleOrNull()) { "Expected exactly one task but found ${tasks.size}: $tasks" }
